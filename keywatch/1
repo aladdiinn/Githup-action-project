@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>🔐 KeyWatch — SSL Dashboard</title>
+  <meta http-equiv="refresh" content="120">
+  <style>
+    body { font-family: 'Segoe UI', Arial; background: #f4f6f8; margin: 0; padding: 0; color: #333; }
+    header { background: #1f3b57; color: white; padding: 15px; text-align: center; font-size: 22px; }
+    .container { width: 90%; margin: 25px auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    .actions { display: flex; justify-content: space-between; flex-wrap: wrap; margin-bottom: 20px; }
+    input, select, button { padding: 8px; border-radius: 5px; border: 1px solid #aaa; }
+    button { background: #1f3b57; color: white; border: none; cursor: pointer; font-weight: bold; }
+    button:hover { background: #13283b; }
+    .delete-btn { background: crimson; }
+    .delete-btn:hover { background: darkred; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: center; padding: 10px; border-bottom: 1px solid #ddd; }
+    th { background: #1f3b57; color: white; cursor: pointer; }
+    tr:hover { background-color: #f2f6fa; }
+    .status-ok { color: green; font-weight: bold; }
+    .status-error { color: red; font-weight: bold; }
+    footer { text-align: center; color: #777; font-size: 13px; margin-top: 20px; }
+  </style>
+
+  <script>
+    function filterTable() {
+      const input = document.getElementById("searchInput").value.toLowerCase();
+      const rows = document.querySelectorAll("tbody tr");
+      rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(input) ? "" : "none";
+      });
+    }
+
+    let ascending = true;
+    function sortByExpiry() {
+      const table = document.getElementById("sslTable");
+      const rows = Array.from(table.rows).slice(1);
+      rows.sort((a, b) => {
+        const aDays = parseFloat(a.cells[3].innerText) || 99999;
+        const bDays = parseFloat(b.cells[3].innerText) || 99999;
+        return ascending ? aDays - bDays : bDays - aDays;
+      });
+      ascending = !ascending;
+      const tbody = table.tBodies[0];
+      rows.forEach(row => tbody.appendChild(row));
+    }
+  </script>
+</head>
+
+<body>
+  <header>🔐 KeyWatch — SSL Expiry Dashboard</header>
+
+  <div class="container">
+    <div class="actions">
+      <form action="/add_project" method="POST">
+        <input type="text" name="project" placeholder="Add project name..." required>
+        <button type="submit">Add Project</button>
+      </form>
+
+      <form action="/add_domain" method="POST">
+        <select name="project" required>
+          <option value="">Select Project</option>
+          {% for p in projects %}
+          <option value="{{ p }}">{{ p }}</option>
+          {% endfor %}
+        </select>
+        <input type="text" name="domain" placeholder="Add domain (e.g. example.com)" required>
+        <button type="submit">Add Domain</button>
+      </form>
+
+      <div>
+        <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Search...">
+        <button onclick="sortByExpiry()">Sort by Expiry</button>
+      </div>
+    </div>
+
+    <table id="sslTable">
+      <thead>
+        <tr>
+          <th>Project</th>
+          <th>Domain</th>
+          <th>Expiry Date</th>
+          <th>Days Left</th>
+          <th>Status</th>
+          <th>Error</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in results %}
+        <tr>
+          <td>{{ r.project }}</td>
+          <td>{{ r.domain }}</td>
+          <td>{{ r.expiry_date or "N/A" }}</td>
+          <td>{{ r.days_left or "N/A" }}</td>
+          <td>
+            {% if r.status == "ok" or r.status == "OK" %}
+              <span class="status-ok">{{ r.status }}</span>
+            {% else %}
+              <span class="status-error">{{ r.status }}</span>
+            {% endif %}
+          </td>
+          <td>{{ r.error or "-" }}</td>
+          <td>
+            <form action="/delete_domain" method="POST" style="display:inline;">
+              <input type="hidden" name="project" value="{{ r.project }}">
+              <input type="hidden" name="domain" value="{{ r.domain }}">
+              <button class="delete-btn" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <footer>Auto-refresh every 2 minutes • KeyWatch SSL Monitor</footer>
+  </div>
+</body>
+</html>
+

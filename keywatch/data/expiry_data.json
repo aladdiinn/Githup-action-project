@@ -1,0 +1,22 @@
+[
+    {
+        "domain": "copilot.microsoft.com",
+        "issued_on": "Wednesday, July 09, 2025 at 09:01:25 PM",
+        "expiry_date": "Saturday, July 04, 2026 at 09:01:25 PM",
+        "days_left": 254,
+        "status": "OK",
+        "registrar": "Unknown",
+        "error": null,
+        "project": "av"
+    },
+    {
+        "domain": "http://www.cescmysorepgrs.in/pgrs/",
+        "status": "Error",
+        "error": "No certificate returned by server",
+        "registrar": "Unknown",
+        "issued_on": null,
+        "expiry_date": null,
+        "days_left": null,
+        "project": "hes"
+    }
+]

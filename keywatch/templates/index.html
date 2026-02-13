@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>🔑 KeyWatch PoC — SSL Certificates</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f9fafb;
+            margin: 40px;
+        }
+        h2 {
+            color: #333;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            background: #fff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th {
+            background-color: #f3f4f6;
+        }
+        .ok {
+            color: green;
+            font-weight: bold;
+        }
+        .warning {
+            color: orange;
+            font-weight: bold;
+        }
+        .expired, .error {
+            color: red;
+            font-weight: bold;
+        }
+        .footer {
+            margin-top: 20px;
+            color: #666;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <h2>🔑 KeyWatch PoC — SSL Certificates</h2>
+    <p>Scanned at: {{ scanned_at }}</p>
+
+    {% if cert_data %}
+    <table>
+        <tr>
+            <th>Host</th>
+            <th>Expiry (UTC)</th>
+            <th>Days Left</th>
+            <th>Status</th>
+            <th>Error</th>
+        </tr>
+        {% for cert in cert_data %}
+        <tr>
+            <td>{{ cert.domain }}</td>
+            <td>{{ cert.expiry_date }}</td>
+            <td>{{ cert.days_left }}</td>
+            <td class="{{ cert.status }}">{{ cert.status }}</td>
+            <td>{{ cert.error or '' }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <p>No data found. Run <code>scripts/check_ssl.py</code> to refresh data.</p>
+    {% endif %}
+
+    <div class="footer">
+        <p>Developed by Mannan Shariff — KeyWatch PoC</p>
+    </div>
+</body>
+</html>
+

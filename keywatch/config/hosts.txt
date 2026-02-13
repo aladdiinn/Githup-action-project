@@ -1,0 +1,9 @@
+example.com
+expired.badssl.com
+bsmartami.com
+https://wfm-dopap.bsmartami.com
+https://mdmapi-dopap.bsmartami.com:8443
+https://avvnl.bijlimitra.com/avvnlmitra
+https://bescom-consumermobile.karnatakaoneami.com:8443
+https://apraavahps-mdms.hpseb.co.in/login
+https://avvnl.bijlimitra.com/avvnlmitra/custumerLoginPage

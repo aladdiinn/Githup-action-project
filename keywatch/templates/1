@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SSL Dashboard</title>
+  <meta http-equiv="refresh" content="60">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <button id="toggle-projects" class="projects-btn">Projects</button>
+    SSL Dashboard
+  </div>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <h2>Projects</h2>
+    <ul id="project-list">
+      {% for p in projects %}
+        <li class="project-item" data-project="{{ p }}">{{ p }}</li>
+      {% endfor %}
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <div class="container" style="position: relative;">
+      <!-- Bell icon -->
+      <div id="ssl-alert-bell" style="position:absolute;top:30px;right:32px;cursor:pointer;z-index:1000;">
+        <span style="font-size:2rem;">🔔</span>
+        <span id="ssl-alert-count" style="background:#f44336;color:#fff;border-radius:50%;padding:2px 8px;font-size:0.9rem;position:absolute;top:-8px;right:-8px;display:none;">0</span>
+      </div>
+
+      <div id="ssl-alert-dropdown" style="display:none;position:absolute;top:60px;right:32px;background:#fff;border-radius:12px;box-shadow:0 4px 16px #0002;padding:16px 20px;min-width:320px;z-index:1001;">
+        <h3 style="margin:0 0 10px 0;color:#f44336;font-size:1.1rem;">SSL Alerts</h3>
+        <ul id="ssl-alert-list" style="list-style:none;padding-left:0;margin:0;max-height:260px;overflow-y:auto;"></ul>
+      </div>
+
+      <script id="bell-alerts-json" type="application/json">
+        {{ results | selectattr('days_left', 'defined') | selectattr('days_left', 'le', 15) | list | tojson }}
+      </script>
+
+      <!-- Back to All Button -->
+      <button id="back-to-all" style="display:none;">← Back to All Domains</button>
+
+      <!-- Summary Cards -->
+      <div id="summary-bar">
+        <div class="stat-card" data-filter="all">
+          <h2>{{ total_domains }}</h2>
+          <p>Total Domains</p>
+        </div>
+        <div class="stat-card" data-filter="warning">
+          <h2>{{ warning_70 }}</h2>
+          <p>Expiring ≤ 70 Days</p>
+        </div>
+        <div class="stat-card" data-filter="critical">
+          <h2>{{ critical_30 }}</h2>
+          <p>Expiring ≤ 30 Days</p>
+        </div>
+      </div>
+
+      <form class="project-form" method="post" action="/add_project">
+        <input type="text" name="project" placeholder="Add New Project">
+        <button type="submit">➕ Add Project</button>
+      </form>
+
+      <form class="add-form" method="post" action="/add_domain">
+        <input type="text" name="domain" placeholder="Enter domain (example.com)" required>
+        <select name="project" required>
+          <option value="">Select Project</option>
+          {% for p in projects %}
+          <option value="{{ p }}">{{ p }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit">Add Domain</button>
+      </form>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Project</th>
+            <th>Domain</th>
+            <th>Issued On</th>
+            <th>Expires On</th>
+            <th>Days Left</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in results %}
+          <tr>
+            <td>{{ r.project or '—' }}</td>
+            <td>{{ r.domain }}</td>
+            <td>{{ r.issued_on or '—' }}</td>
+            <td>{{ r.expiry_date or '—' }}</td>
+            <td>{{ r.days_left|default('—', true) }}</td>
+            <td>
+              {% set days = r.days_left|default(None, true) %}
+              {% if days is not none and days <= 30 and days > 0 %}
+                <span class="status-warning">Expiring Soon</span>
+              {% elif days is not none and days <= 0 %}
+                <span class="status-error">Expired</span>
+              {% else %}
+                <span class="status-ok">OK</span>
+              {% endif %}
+            </td>
+            <td>
+              <form method="post" action="/delete_domain" style="display:inline;">
+                <input type="hidden" name="domain" value="{{ r.domain }}">
+                <button type="submit">🗑 Delete</button>
+              </form>
+              <form method="post" action="/edit_domain" style="display:inline;">
+                <input type="hidden" name="old_domain" value="{{ r.domain }}">
+                <input type="text" name="new_domain" placeholder="Edit domain">
+                <select name="project">
+                  {% for p in projects %}
+                  <option value="{{ p }}" {% if p == r.project %}selected{% endif %}>{{ p }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit">✏ Update</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <div id="popup-card" class="popup-card" style="display:none;">
+        <h2>⚠️ Expiring Soon!</h2>
+        <ul id="expiring-list"></ul>
+        <button onclick="document.getElementById('popup-card').style.display='none'">Dismiss</button>
+      </div>
+
+      <script id="expiring-json" type="application/json">
+        {{ results | selectattr('days_left', 'defined') | selectattr('days_left', 'le', 30) | selectattr('days_left', 'gt', 0) | list | tojson }}
+      </script>
+    </div>
+
+    <footer class="footer">
+      <span class="team-name">Team <span style="color:#007bff;">Cloud</span></span>
+      <span class="bcits-name" style="color:#555;"> BCITS — Smarter Solutions</span>
+    </footer>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const sidebar = document.getElementById("sidebar");
+      const toggleBtn = document.getElementById("toggle-projects");
+      const backBtn = document.getElementById("back-to-all");
+      const rows = Array.from(document.querySelectorAll("tbody tr"));
+
+      // Sidebar toggle
+      toggleBtn.addEventListener("click", () => {
+        sidebar.style.display = sidebar.style.display === "block" ? "none" : "block";
+      });
+
+      // Close sidebar when clicking outside
+      document.addEventListener("click", (e) => {
+        if (!sidebar.contains(e.target) && !toggleBtn.contains(e.target)) {
+          sidebar.style.display = "none";
+        }
+      });
+
+      // Project filtering
+      document.querySelectorAll(".project-item").forEach(item => {
+        item.addEventListener("click", () => {
+          const selected = item.getAttribute("data-project");
+          rows.forEach(row => {
+            const proj = row.querySelector("td:first-child")?.textContent.trim();
+            row.style.display = (proj === selected) ? "" : "none";
+          });
+          sidebar.style.display = "none";
+          backBtn.style.display = "block"; // Show back button
+        });
+      });
+
+      // Back to all domains
+      backBtn.addEventListener("click", () => {
+        rows.forEach(row => {
+          row.style.display = ""; // Show all rows
+        });
+        backBtn.style.display = "none"; // Hide back button
+      });
+
+      // Stat card filtering
+      document.querySelectorAll(".stat-card").forEach(card => {
+        card.addEventListener("click", () => {
+          const filter = card.getAttribute("data-filter");
+          rows.forEach(row => {
+            if (filter === "all") {
+              row.style.display = "";
+            } else {
+              const daysLeftCell = row.querySelector("td:nth-child(5)");
+              const daysLeftText = daysLeftCell?.textContent.trim();
+              const daysLeft = parseInt(daysLeftText);
+              
+              if (filter === "warning" && !isNaN(daysLeft) && daysLeft <= 70 && daysLeft > 0) {
+                row.style.display = "";
+              } else if (filter === "critical" && !isNaN(daysLeft) && daysLeft <= 30) {
+                row.style.display = "";
+              } else if (filter !== "all") {
+                row.style.display = "none";
+              }
+            }
+          });
+          backBtn.style.display = "block"; // Show back button for filters
+        });
+      });
+
+      // Bell notification system
+      const bellIcon = document.getElementById("ssl-alert-bell");
+      const bellCount = document.getElementById("ssl-alert-count");
+      const bellDropdown = document.getElementById("ssl-alert-dropdown");
+      const bellList = document.getElementById("ssl-alert-list");
+      
+      try {
+        const alertsJson = document.getElementById("bell-alerts-json").textContent;
+        const alerts = JSON.parse(alertsJson);
+        
+        if (alerts && alerts.length > 0) {
+          bellCount.textContent = alerts.length;
+          bellCount.style.display = "inline-block";
+          
+          alerts.forEach(alert => {
+            const li = document.createElement("li");
+            li.style.cssText = "padding:8px 0;border-bottom:1px solid #eee;font-size:0.95rem;";
+            li.innerHTML = `<strong>${alert.domain}</strong><br><span style="color:#f44336;">Expires in ${alert.days_left} days</span>`;
+            bellList.appendChild(li);
+          });
+        }
+      } catch (e) {
+        console.error("Error loading bell alerts:", e);
+      }
+
+      bellIcon.addEventListener("click", (e) => {
+        e.stopPropagation();
+        bellDropdown.style.display = bellDropdown.style.display === "none" ? "block" : "none";
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!bellDropdown.contains(e.target) && !bellIcon.contains(e.target)) {
+          bellDropdown.style.display = "none";
+        }
+      });
+
+      // Popup expiring notifications
+      try {
+        const expiringJson = document.getElementById("expiring-json").textContent;
+        const expiring = JSON.parse(expiringJson);
+        
+        if (expiring && expiring.length > 0) {
+          const popup = document.getElementById("popup-card");
+          const list = document.getElementById("expiring-list");
+          
+          expiring.forEach(item => {
+            const li = document.createElement("li");
+            li.textContent = `${item.domain} - ${item.days_left} days left`;
+            list.appendChild(li);
+          });
+          
+          popup.style.display = "block";
+        }
+      } catch (e) {
+        console.error("Error loading expiring notifications:", e);
+      }
+    });
+  </script>
+
+</body>
+</html>
